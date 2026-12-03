@@ -2,14 +2,14 @@ import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { Mail, Lock, UserPlus, User } from "lucide-react";
-import { GoogleLogin } from "@react-oauth/google";
+import GoogleAuthButton from "./GoogleAuthButton";
 
 export default function Signup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const { register, loginWithGoogle } = useContext(AuthContext);
+  const { register } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -92,23 +92,8 @@ export default function Signup() {
           <div className="flex-grow border-t border-zinc-800"></div>
         </div>
 
-        <div className="flex justify-center w-full">
-          <GoogleLogin
-            onSuccess={async (credentialResponse) => {
-              setError("");
-              const result = await loginWithGoogle(credentialResponse.credential);
-              if (result.success) {
-                navigate("/dashboard");
-              } else {
-                setError(result.message);
-              }
-            }}
-            onError={() => {
-              setError("Google sign up failed. Please try again.");
-            }}
-            theme="filled_dark"
-            shape="rectangular"
-          />
+        <div className="w-full">
+          <GoogleAuthButton label="Sign up with Google" onError={setError} />
         </div>
         <p className="text-zinc-500 text-center mt-6 text-sm">
           Already have an account? <Link to="/login" className="text-blue-500 hover:text-blue-400 transition-colors">Log in</Link>

@@ -118,12 +118,45 @@ router.put('/profile', protect, async (req, res) => {
   }
 });
 
+const verifyGoogleUser = async (client, googleClientId, { credential, accessToken }) => {
+  if (credential) {
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: googleClientId,
+    });
+    const payload = ticket.getPayload();
+    return { email: payload.email, name: payload.name, sub: payload.sub };
+  }
+
+  const tokenInfo = await client.getTokenInfo(accessToken);
+  if (tokenInfo.aud && tokenInfo.aud !== googleClientId) {
+    throw new Error('Token audience mismatch (GOOGLE_CLIENT_ID does not match frontend client ID)');
+  }
+
+  const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!userInfoRes.ok) {
+    throw new Error('Failed to fetch Google user profile');
+  }
+  const profile = await userInfoRes.json();
+  const email = profile.email || tokenInfo.email;
+  const sub = profile.sub || tokenInfo.sub;
+  const name = profile.name || (email ? email.split('@')[0] : 'Google User');
+
+  if (!email) {
+    throw new Error('Google account email is unavailable');
+  }
+
+  return { email, name, sub };
+};
+
 // Google Login / Register
 router.post('/google', async (req, res) => {
-  const { credential } = req.body || {};
+  const { credential, accessToken } = req.body || {};
 
-  if (!credential) {
-    return res.status(400).json({ message: 'Google credential is required' });
+  if (!credential && !accessToken) {
+    return res.status(400).json({ message: 'Google credential or access token is required' });
   }
   const googleClientId = getGoogleClientId();
   if (!googleClientId) {
@@ -132,13 +165,10 @@ router.post('/google', async (req, res) => {
 
   try {
     const client = new OAuth2Client(googleClientId);
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience: googleClientId,
+    const { email, name, sub } = await verifyGoogleUser(client, googleClientId, {
+      credential,
+      accessToken,
     });
-
-    const payload = ticket.getPayload();
-    const { email, name, sub } = payload;
 
     // Find or create user
     let user = await User.findOne({ email });

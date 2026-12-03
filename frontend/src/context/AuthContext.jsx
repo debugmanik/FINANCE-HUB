@@ -60,11 +60,10 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('user');
   };
 
-  const loginWithGoogle = async (credential) => {
+  const loginWithGoogle = async (payload) => {
     try {
-      const res = await axios.post('/api/auth/google', {
-        credential,
-      });
+      const body = typeof payload === 'string' ? { credential: payload } : payload;
+      const res = await axios.post('/api/auth/google', body);
       setUser(res.data);
       localStorage.setItem('user', JSON.stringify(res.data));
       return { success: true };
