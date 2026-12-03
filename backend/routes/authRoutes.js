@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { OAuth2Client } = require('google-auth-library');
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const getGoogleClientId = () => (process.env.GOOGLE_CLIENT_ID || '').trim();
 
 // Generate JWT
 const generateToken = (id) => {
@@ -125,14 +125,16 @@ router.post('/google', async (req, res) => {
   if (!credential) {
     return res.status(400).json({ message: 'Google credential is required' });
   }
-  if (!process.env.GOOGLE_CLIENT_ID) {
+  const googleClientId = getGoogleClientId();
+  if (!googleClientId) {
     return res.status(503).json({ message: 'Google OAuth is not configured on server' });
   }
 
   try {
+    const client = new OAuth2Client(googleClientId);
     const ticket = await client.verifyIdToken({
       idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: googleClientId,
     });
 
     const payload = ticket.getPayload();
