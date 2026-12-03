@@ -86,7 +86,11 @@ export default function Chat({ theme, isCompact = false, onExpand, metrics }) {
       const res = await sendChatAPI(input);
       setMessages(prev => [...prev, { role: 'assistant', content: res.data.reply }]);
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "Financial engine offline. Try again." }]);
+      const serverErr = err.response?.data?.error || err.response?.data?.message;
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: serverErr ? `Financial engine offline (${serverErr}).` : "Financial engine offline. Try again."
+      }]);
     } finally { setLoading(false); }
   };
 

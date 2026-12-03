@@ -9,9 +9,13 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     // Check local storage for user info on initial load
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
+    try {
+      const storedUser = localStorage.getItem('user');
+      if (storedUser) {
+        setUser(JSON.parse(storedUser));
+      }
+    } catch {
+      localStorage.removeItem('user');
     }
     setLoading(false);
   }, []);

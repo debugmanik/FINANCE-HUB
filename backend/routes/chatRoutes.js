@@ -7,7 +7,11 @@ const Portfolio = require('../models/Portfolio');
 const Chat = require('../models/Chat');
 const Groq = require('groq-sdk');
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const getGroqClient = () => {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) return null;
+  return new Groq({ apiKey });
+};
 
 // Institutional Precision Helper
 const precisionRound = (n) => Math.round(n * 100) / 100;
@@ -51,7 +55,10 @@ router.get('/', protect, async (req, res) => {
 // POST /api/chat - Conversational AI (DECOUPLED)
 router.post('/', protect, async (req, res) => {
   try {
-    const { message } = req.body;
+    const { message } = req.body || {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ error: 'Message is required' });
+    }
     const ctx = await getFinancialContext(req.user.id);
 
     const systemPrompt = `
@@ -109,8 +116,13 @@ Maximum 80 words.
 No extra text allowed.
 `;
 
+    const groq = getGroqClient();
+    if (!groq) {
+      return res.status(503).json({ error: 'AI service not configured (missing GROQ_API_KEY)' });
+    }
+
     const aiResponse = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+      model: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: message }
@@ -119,7 +131,10 @@ No extra text allowed.
       temperature: 0.7,
     });
 
-    const replyContent = aiResponse.choices[0].message.content;
+    const replyContent = aiResponse.choices?.[0]?.message?.content?.trim();
+    if (!replyContent) {
+      return res.status(502).json({ error: 'AI model returned an empty response' });
+    }
     let chat = await Chat.findOne({ userId: req.user.id }) || new Chat({ userId: req.user.id, messages: [] });
     chat.messages.push({ role: 'user', content: message }, { role: 'assistant', content: replyContent });
     await chat.save();

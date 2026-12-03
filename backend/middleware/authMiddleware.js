@@ -1,26 +1,29 @@
 const jwt = require('jsonwebtoken');
 
 const protect = async (req, res, next) => {
-  let token;
-
   if (
     req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
+    req.headers.authorization.startsWith('Bearer ')
   ) {
+    const token = req.headers.authorization.split(' ')[1];
+    if (!token) {
+      return res.status(401).json({ message: 'Not authorized, no token' });
+    }
+
     try {
-      token = req.headers.authorization.split(' ')[1];
+      if (!process.env.JWT_SECRET) {
+        return res.status(500).json({ message: 'Server auth configuration error' });
+      }
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       req.user = { id: decoded.id };
-      next();
+      return next();
     } catch (error) {
       console.error(error);
-      res.status(401).json({ message: 'Not authorized, token failed' });
+      return res.status(401).json({ message: 'Not authorized, token failed' });
     }
   }
 
-  if (!token) {
-    res.status(401).json({ message: 'Not authorized, no token' });
-  }
+  return res.status(401).json({ message: 'Not authorized, no token' });
 };
 
 module.exports = { protect };

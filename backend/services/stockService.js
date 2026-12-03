@@ -1,12 +1,22 @@
-const yahooFinance = require('yahoo-finance2').default;
-
 /**
  * Production Stock Fetching Service (Zero-Key Version)
  * Uses yahoo-finance2 for direct market data fetching.
+ * Lazy-loaded and instantiated to keep serverless cold starts fast and support v3 API.
  */
+
+let yahooFinanceClient = null;
+
+const getYahooClient = () => {
+  if (!yahooFinanceClient) {
+    const YahooFinance = require('yahoo-finance2').default;
+    yahooFinanceClient = new YahooFinance();
+  }
+  return yahooFinanceClient;
+};
 
 const getStockQuote = async (symbol) => {
   try {
+    const yahooFinance = getYahooClient();
     const data = await yahooFinance.quote(symbol);
     return {
       price: data.regularMarketPrice || 0,

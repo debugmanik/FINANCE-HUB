@@ -9,6 +9,9 @@ const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 // Generate JWT
 const generateToken = (id) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is not set');
+  }
   return jwt.sign({ id: id.toString() }, process.env.JWT_SECRET, {
     expiresIn: '30d',
   });
@@ -16,7 +19,11 @@ const generateToken = (id) => {
 
 // Register User
 router.post('/register', async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.body || {};
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ message: 'Name, email, and password are required' });
+  }
 
   try {
     const userExists = await User.findOne({ email });
@@ -51,7 +58,11 @@ router.post('/register', async (req, res) => {
 
 // Login User
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
 
   try {
     const user = await User.findOne({ email });
@@ -109,7 +120,14 @@ router.put('/profile', protect, async (req, res) => {
 
 // Google Login / Register
 router.post('/google', async (req, res) => {
-  const { credential } = req.body;
+  const { credential } = req.body || {};
+
+  if (!credential) {
+    return res.status(400).json({ message: 'Google credential is required' });
+  }
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ message: 'Google OAuth is not configured on server' });
+  }
 
   try {
     const ticket = await client.verifyIdToken({
